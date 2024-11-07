@@ -3,6 +3,7 @@ use std::fmt;
 use std::fmt::{Debug, Display, Formatter};
 use std::num::ParseIntError;
 use std::ops::{Add, AddAssign, Div, Mul, Rem, Sub, SubAssign};
+use std::str::FromStr;
 
 #[derive(Clone, Copy, Hash, Eq, PartialOrd, Default, Debug)]
 /// Simplified alternative to rust_decimal::Decimal to that allows hashing. Standard
@@ -35,14 +36,18 @@ impl IntFloat {
 
     pub fn from(float: f32, decimals: isize) -> Self {
         IntFloat {
-            base: (float * isize::pow(10, decimals as u32) as f32).round() as isize,
+            base: (float as f64 * isize::pow(10, decimals as u32) as f64).round() as isize,
             pow: decimals,
         }
     }
 
     pub fn print(self) -> String {
         if self.pow >= 1 {
-            self.to_f32().unwrap().to_string()
+            format!(
+                "{n:.p$}",
+                n = self.to_f32().unwrap(),
+                p = self.pow.max(0) as usize
+            )
         } else {
             self.to_i64().unwrap().to_string()
         }
@@ -181,11 +186,34 @@ impl ToPrimitive for IntFloat {
     }
 
     fn to_f32(&self) -> Option<f32> {
-        Option::from(self.base as f32 * 10_f32.pow(-self.pow as f32))
+        Option::from(
+            f32::from_str(
+                format!(
+                    "{n:.p$}",
+                    n = self.base as f32 * 10_f32.pow(-self.pow as f32),
+                    p = self.pow.max(0) as usize
+                )
+                .as_str(),
+            )
+            .unwrap(),
+        )
+
+        // Old:  Option::from(self.base as f32 * 10_f32.pow(-self.pow as f32))
     }
 
     fn to_f64(&self) -> Option<f64> {
-        Option::from(self.base as f64 * 10_f64.pow(-self.pow as f64))
+        Option::from(
+            f64::from_str(
+                format!(
+                    "{n:.p$}",
+                    n = self.base as f64 * 10_f64.pow(-self.pow as f64),
+                    p = self.pow.max(0) as usize
+                )
+                    .as_str(),
+            )
+                .unwrap(),
+        )
+        // Old:  Option::from(self.base as f64 * 10_f64.pow(-self.pow as f64))
     }
 }
 
@@ -362,5 +390,22 @@ mod tests {
         let such = IntFloat::new(5, -2);
         assert_eq!(this, that);
         assert_eq!(such, that);
+    }
+
+    #[test]
+    fn test_round() {
+        let this: f32 = 0.1;
+        let that = IntFloat::from(0.1, 8);
+        println!("{} {}", that.base, that.pow);
+        println!(
+            "{}, {}, {}, {}, {}, {}",
+            this,
+            that,
+            that.to_f32().unwrap(),
+            that.to_f64().unwrap(),
+            that.to_i64().unwrap(),
+            that.to_u64().unwrap()
+        );
+        assert_eq!(this, that.to_f32().unwrap());
     }
 }
