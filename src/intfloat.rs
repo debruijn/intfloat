@@ -202,18 +202,7 @@ impl ToPrimitive for IntFloat {
     }
 
     fn to_f64(&self) -> Option<f64> {
-        Option::from(
-            f64::from_str(
-                format!(
-                    "{n:.p$}",
-                    n = self.base as f64 * 10_f64.pow(-self.pow as f64),
-                    p = self.pow.max(0) as usize
-                )
-                    .as_str(),
-            )
-                .unwrap(),
-        )
-        // Old:  Option::from(self.base as f64 * 10_f64.pow(-self.pow as f64))
+        Option::from(self.base as f64 * 10_f64.pow(-self.pow as f64))
     }
 }
 
