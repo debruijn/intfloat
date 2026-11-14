@@ -12,6 +12,8 @@
   supported bases and exponents. Hash output and mixed-scale ordering change.
 - Add hash-collection, comparison-boundary, scaled-integer model, parsing, and
   remainder regression coverage; remove redundant clones and parsing branches.
+- Fix iterator sums starting from one instead of zero, with empty, singleton,
+  mixed-scale, and cancellation regression tests.
 
 Historical release notes have not been reconstructed. These entries describe
 only the current maintenance changes.

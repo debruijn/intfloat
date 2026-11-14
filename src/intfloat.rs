@@ -225,7 +225,7 @@ impl ToPrimitive for IntFloat {
 
 impl std::iter::Sum for IntFloat {
     fn sum<I: Iterator<Item = Self>>(iter: I) -> Self {
-        let mut this = IntFloat::one();
+        let mut this = IntFloat::zero();
         for i in iter {
             this += i;
         }
@@ -283,6 +283,45 @@ mod tests {
         let mut hasher = DefaultHasher::new();
         value.hash(&mut hasher);
         hasher.finish()
+    }
+
+    #[test]
+    fn test_sum_empty() {
+        assert_eq!(
+            std::iter::empty::<IntFloat>().sum::<IntFloat>(),
+            IntFloat::zero()
+        );
+    }
+
+    #[test]
+    fn test_sum_singleton() {
+        for value in [
+            IntFloat::zero(),
+            IntFloat::new(2, 0),
+            IntFloat::new(-25, 1),
+            IntFloat::new(3, -2),
+        ] {
+            assert_eq!(std::iter::once(value).sum::<IntFloat>(), value);
+        }
+    }
+
+    #[test]
+    fn test_sum_mixed_scales() {
+        let values = [
+            IntFloat::new(2, -1),
+            IntFloat::new(125, 2),
+            IntFloat::new(-5, 1),
+            IntFloat::zero(),
+        ];
+        let expected = IntFloat::new(2075, 2);
+        assert_eq!(values.into_iter().sum::<IntFloat>(), expected);
+        assert_eq!(values.into_iter().rev().sum::<IntFloat>(), expected);
+    }
+
+    #[test]
+    fn test_sum_cancellation() {
+        let values = [IntFloat::new(25, 1), IntFloat::new(-250, 2)];
+        assert_eq!(values.into_iter().sum::<IntFloat>(), IntFloat::zero());
     }
 
     #[test]

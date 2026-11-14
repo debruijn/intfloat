@@ -26,12 +26,16 @@ constructors. No floating-point conversion is used for these operations.
 The prior hash output and lexicographic ordering are intentionally not retained.
 Review these observable changes when choosing the next release version.
 
-Arithmetic is unchanged. The remainder implementation retains a narrowly scoped
+Iterator sums start from zero, the additive identity; empty iterators return
+zero and nonempty sums no longer include an extra one. Regression tests cover
+empty/singleton iterators, mixed scales in both orders, and cancellation.
+Other arithmetic is unchanged. The remainder implementation retains a narrowly scoped
 `suspicious_arithmetic_impl` allowance because subtraction is intentional in its
 existing truncating-division formula; direct `%` tests exercise that code.
 This is not a guarantee of general decimal-arithmetic correctness: mixed-scale
-division/remainder semantics and the Sum implementation's initial one remain
-separate source-review items.
+division/remainder semantics and arithmetic overflow remain separate
+source-review items. Summation still uses the existing addition implementation
+and inherits its representable-range and scale-rescaling limitations.
 
 Use [releasing](releasing.md) for local validation and manual publication.
 No Python environment is required.
