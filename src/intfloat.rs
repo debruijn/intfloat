@@ -1,17 +1,22 @@
 use num_traits::{Num, One, Pow, ToPrimitive, Zero};
+use std::cmp::Ordering;
 use std::fmt;
 use std::fmt::{Debug, Display, Formatter};
+use std::hash::{Hash, Hasher};
 use std::num::ParseIntError;
 use std::ops::{Add, AddAssign, Div, Mul, Rem, Sub, SubAssign};
 use std::str::FromStr;
 
-#[derive(Clone, Copy, Hash, Eq, PartialOrd, Default, Debug)]
+#[derive(Clone, Copy, Eq, Default, Debug)]
 /// Simplified alternative to rust_decimal::Decimal to that allows hashing. Standard
 /// library floats can't be hashed which is needed when using (for example) HashMaps.
 /// The number is converted to a x 10^-b, with a and b being integers (and thus Hashable).
 ///
 /// Note that when accuracy is important, rust_decimal::Decimal is a safer alternative. But when
 /// speed is needed, this implementation is faster.
+///
+/// Equality, hashing, and ordering use the numeric value, so different decimal
+/// scales representing the same number compare equal and hash identically.
 ///
 /// # Examples
 ///
@@ -30,6 +35,20 @@ pub struct IntFloat {
 }
 
 impl IntFloat {
+    fn normalized_parts(&self) -> (isize, i128) {
+        let mut base = self.base;
+        if base == 0 {
+            return (0, 0);
+        }
+        // Normalization can move the exponent below isize::MIN.
+        let mut pow = self.pow as i128;
+        while base % 10 == 0 {
+            base /= 10;
+            pow -= 1;
+        }
+        (base, pow)
+    }
+
     pub fn new(base: isize, pow: isize) -> Self {
         IntFloat { base, pow }
     }
@@ -88,7 +107,7 @@ impl Add<IntFloat> for &mut IntFloat {
 
 impl AddAssign for IntFloat {
     fn add_assign(&mut self, rhs: Self) {
-        let new = self.clone() + rhs;
+        let new = *self + rhs;
         self.pow = new.pow;
         self.base = new.base;
     }
@@ -135,7 +154,7 @@ impl Sub<Self> for IntFloat {
 
 impl SubAssign for IntFloat {
     fn sub_assign(&mut self, rhs: Self) {
-        let new = self.clone() - rhs;
+        let new = *self - rhs;
         self.pow = new.pow;
         self.base = new.base;
     }
@@ -155,6 +174,8 @@ impl Div<Self> for IntFloat {
 impl Rem<Self> for IntFloat {
     type Output = IntFloat;
 
+    // Remainder intentionally uses the existing truncating division formula.
+    #[allow(clippy::suspicious_arithmetic_impl)]
     fn rem(self, rhs: Self) -> IntFloat {
         self - self.div(rhs).mul(rhs)
     }
@@ -164,11 +185,7 @@ impl Num for IntFloat {
     type FromStrRadixErr = ParseIntError;
 
     fn from_str_radix(str: &str, radix: u32) -> Result<IntFloat, ParseIntError> {
-        let this_base = isize::from_str_radix(str, radix);
-        let this_base = match this_base {
-            Err(parse_int_error) => return Err(parse_int_error),
-            Ok(num) => num,
-        };
+        let this_base = isize::from_str_radix(str, radix)?;
         Ok(IntFloat {
             base: this_base,
             pow: 0,
@@ -218,19 +235,157 @@ impl std::iter::Sum for IntFloat {
 
 impl PartialEq for IntFloat {
     fn eq(&self, other: &Self) -> bool {
-        if other.pow > self.pow {
-            other.base == self.base * isize::pow(10, (other.pow - self.pow) as u32)
-        } else {
-            self.base == other.base * isize::pow(10, (self.pow - other.pow) as u32)
-        }
+        self.normalized_parts() == other.normalized_parts()
     }
 }
 
-// TODO: test equality when pow is specificied differently, eg. (100,2) == (1,0)
+impl Hash for IntFloat {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        self.normalized_parts().hash(state);
+    }
+}
+
+impl PartialOrd for IntFloat {
+    fn partial_cmp(&self, other: &Self) -> Option<Ordering> {
+        let (left_base, left_pow) = self.normalized_parts();
+        let (right_base, right_pow) = other.normalized_parts();
+        let sign_order = left_base.signum().cmp(&right_base.signum());
+        if sign_order != Ordering::Equal || left_base == 0 {
+            return Some(sign_order);
+        }
+
+        let left = left_base.unsigned_abs() as u128;
+        let right = right_base.unsigned_abs() as u128;
+        let left_digits = left.ilog10() + 1;
+        let right_digits = right.ilog10() + 1;
+        let magnitude_order =
+            (left_digits as i128 - left_pow).cmp(&(right_digits as i128 - right_pow));
+        let order = magnitude_order.then_with(|| {
+            // Equal magnitudes need at most the digit width of an isize.
+            let digits = left_digits.max(right_digits);
+            (left * 10_u128.pow(digits - left_digits))
+                .cmp(&(right * 10_u128.pow(digits - right_digits)))
+        });
+        Some(if left_base < 0 {
+            order.reverse()
+        } else {
+            order
+        })
+    }
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::{hash_map::DefaultHasher, HashMap, HashSet};
+
+    fn hash(value: IntFloat) -> u64 {
+        let mut hasher = DefaultHasher::new();
+        value.hash(&mut hasher);
+        hasher.finish()
+    }
+
+    #[test]
+    fn test_equal_scales_hash_identically() {
+        for base in [-5, 0, 5] {
+            let values = [
+                IntFloat::new(base, -2),
+                IntFloat::new(base * 10, -1),
+                IntFloat::new(base * 100, 0),
+            ];
+            let mut map = HashMap::new();
+            map.insert(values[0], "found");
+            let mut set = HashSet::new();
+            for value in values {
+                assert_eq!(value, values[0]);
+                assert_eq!(hash(value), hash(values[0]));
+                assert_eq!(map.get(&value), Some(&"found"));
+                set.insert(value);
+            }
+            assert_eq!(set.len(), 1);
+        }
+    }
+
+    #[test]
+    fn test_numeric_ordering() {
+        use std::cmp::Ordering::{Equal, Greater, Less};
+
+        assert_eq!(
+            IntFloat::new(20, 1).partial_cmp(&IntFloat::new(3, 0)),
+            Some(Less)
+        );
+        assert_eq!(
+            IntFloat::new(-20, 1).partial_cmp(&IntFloat::new(-3, 0)),
+            Some(Greater)
+        );
+        assert_eq!(
+            IntFloat::new(100, 2).partial_cmp(&IntFloat::new(1, 0)),
+            Some(Equal)
+        );
+    }
+
+    #[test]
+    fn test_extreme_exponents() {
+        let pairs = [
+            (IntFloat::new(0, isize::MIN), IntFloat::new(0, isize::MAX)),
+            (
+                IntFloat::new(10, isize::MIN),
+                IntFloat::new(100, isize::MIN + 1),
+            ),
+            (
+                IntFloat::new(-10, isize::MIN),
+                IntFloat::new(-100, isize::MIN + 1),
+            ),
+        ];
+        for (left, right) in pairs {
+            assert_eq!(left, right);
+            assert_eq!(hash(left), hash(right));
+            assert_eq!(left.partial_cmp(&right), Some(std::cmp::Ordering::Equal));
+        }
+
+        let tiny = IntFloat::new(1, isize::MAX);
+        let huge = IntFloat::new(1, isize::MIN);
+        assert_ne!(tiny, huge);
+        assert!(tiny < huge);
+        assert!(IntFloat::new(isize::MIN, isize::MIN) < huge);
+        assert!(IntFloat::new(isize::MAX, isize::MAX) < huge);
+    }
+
+    #[test]
+    fn test_comparisons_against_scaled_integer_model() {
+        let bases = [
+            isize::MIN,
+            isize::MIN + 1,
+            -100,
+            -10,
+            -1,
+            0,
+            1,
+            10,
+            100,
+            isize::MAX,
+        ];
+        for left_base in bases {
+            for right_base in bases {
+                for left_pow in -3..=3 {
+                    for right_pow in -3..=3 {
+                        let left = IntFloat::new(left_base, left_pow);
+                        let right = IntFloat::new(right_base, right_pow);
+                        let left_scaled = left_base as i128 * 10_i128.pow((3 - left_pow) as u32);
+                        let right_scaled = right_base as i128 * 10_i128.pow((3 - right_pow) as u32);
+                        assert_eq!(left == right, left_scaled == right_scaled);
+                        assert_eq!(
+                            left.partial_cmp(&right),
+                            Some(left_scaled.cmp(&right_scaled))
+                        );
+                        if left == right {
+                            assert_eq!(hash(left), hash(right));
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     #[test]
     fn test_new() {
@@ -343,11 +498,31 @@ mod tests {
         let that = IntFloat::new(250000, -4);
         let such = IntFloat::new(1, -4);
         assert_eq!(that - (that / this) * this, such);
+        assert_eq!(that % this, such);
 
         let this = IntFloat::new(499, 2);
         let that = IntFloat::new(250000, 4);
         let such = IntFloat::new(1, 4);
         assert_eq!(that - (that / this) * this, such);
+        assert_eq!(that % this, such);
+
+        assert_eq!(
+            IntFloat::new(-7, 0) % IntFloat::new(3, 0),
+            IntFloat::new(-1, 0)
+        );
+    }
+
+    #[test]
+    fn test_from_str_radix() {
+        assert_eq!(
+            IntFloat::from_str_radix("ff", 16),
+            Ok(IntFloat::new(255, 0))
+        );
+        for input in ["", "invalid", "9999999999999999999999999999999999999999"] {
+            let actual = IntFloat::from_str_radix(input, 10).unwrap_err();
+            let expected = input.parse::<isize>().unwrap_err();
+            assert_eq!(actual.kind(), expected.kind());
+        }
     }
 
     #[test]

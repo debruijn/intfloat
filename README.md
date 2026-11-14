@@ -32,6 +32,13 @@ assert_ne!(b, c);
 Internally, the float is represented by two integers z and y, such that x = z * 10^(-y), so for example 
 5.2 = 52 * 10 ^ -1. 
 
+Equality, hashing, and ordering use the numeric value rather than the stored
+scale: `IntFloat::new(100, 2)` and `IntFloat::new(1, 0)` compare equal and
+work as interchangeable hash-map keys. Comparisons are exact integer operations
+and do not rescale into an overflowing integer or convert through floating point.
+Numeric ordering replaces the earlier lexicographic representation ordering;
+hash output also changes and is not a stable storage format.
+
 See the [docs](https://docs.rs/intervalues/) for more functions and details. Feel free to open an issue in case some
 things are unclear.
 
@@ -50,7 +57,7 @@ fine to round a float to 4 decimal places, which can accurately be represented b
 
 The declared MSRV is Rust 1.71.0. CI tests the MSRV and stable and validates
 crate packaging without publishing. Formatting and Clippy are currently
-advisory because of existing findings.
+advisory by policy; the equality/hash/ordering follow-up passes strict Clippy.
 See [maintenance](docs/maintenance.md), [releasing](docs/releasing.md), and
 [the changelog](CHANGELOG.md).
 

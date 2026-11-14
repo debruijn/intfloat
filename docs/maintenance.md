@@ -14,13 +14,24 @@ shared Rust setup action for installation and caching. It builds/tests on
 the MSRV and stable and checks packaging on stable. Commit `Cargo.lock`;
 routine validation uses `--locked`.
 
-Formatting and Clippy are explicitly advisory until existing findings are
-resolved. Their failures appear in logs, workflow warnings, and the job
-summary; passing build jobs do not mean the crate passes strict quality checks.
-Existing Clippy findings include derived Hash with manually implemented
-PartialEq. Review that behavior separately before changing library semantics.
-After the backlog is fixed, remove `continue-on-error` and make quality
-required. Source cleanup is not part of this management-only alignment.
+Formatting and Clippy remain advisory in hosted CI by policy. Their failures
+appear in logs, workflow warnings, and the job summary. The source follow-up
+resolves the reproduced Rust 1.100.0 findings. Making hosted checks required
+is a separate decision; no workflow or branch-protection change is implied.
+
+Equality and hashing share normalized integer parts; ordering compares signs,
+decimal magnitudes, and bounded integer significands. An internal i128 exponent
+allows normalization beyond isize::MIN without changing stored values or public
+constructors. No floating-point conversion is used for these operations.
+The prior hash output and lexicographic ordering are intentionally not retained.
+Review these observable changes when choosing the next release version.
+
+Arithmetic is unchanged. The remainder implementation retains a narrowly scoped
+`suspicious_arithmetic_impl` allowance because subtraction is intentional in its
+existing truncating-division formula; direct `%` tests exercise that code.
+This is not a guarantee of general decimal-arithmetic correctness: mixed-scale
+division/remainder semantics and the Sum implementation's initial one remain
+separate source-review items.
 
 Use [releasing](releasing.md) for local validation and manual publication.
 No Python environment is required.

@@ -6,6 +6,12 @@
 - Qualify the public re-export to fix doctests on Rust 1.71.
 - Align CI runners, action pins, advisory quality checks, and packaging checks.
 - Document repository maintenance and manual release validation.
+- Make hashing consistent with numeric equality across decimal scales, including
+  zero; avoid rescaling overflow in equality.
+- Replace representation-based ordering with exact numeric ordering across all
+  supported bases and exponents. Hash output and mixed-scale ordering change.
+- Add hash-collection, comparison-boundary, scaled-integer model, parsing, and
+  remainder regression coverage; remove redundant clones and parsing branches.
 
 Historical release notes have not been reconstructed. These entries describe
 only the current maintenance changes.
