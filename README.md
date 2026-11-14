@@ -46,6 +46,14 @@ due to the extra accuracy/granularity that Decimal can take into account.
 This package aims to add a faster alternative when small discrepancies don't matter. For example, in many cases it is
 fine to round a float to 4 decimal places, which can accurately be represented by IntFloat(..., 4).
 
+## Development and maintenance
+
+The declared MSRV is Rust 1.71.0. CI tests the MSRV and stable and validates
+crate packaging without publishing. Formatting and Clippy are currently
+advisory because of existing findings.
+See [maintenance](docs/maintenance.md), [releasing](docs/releasing.md), and
+[the changelog](CHANGELOG.md).
+
 ## License
 Licensed under either of Apache License, Version 2.0 or MIT license at your option.
 

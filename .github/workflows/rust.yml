@@ -2,21 +2,70 @@ name: Rust
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+
+permissions:
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
 
 jobs:
   build:
-
-    runs-on: ubuntu-latest
-
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        rust: ["1.71.0", "stable"]
     steps:
-    - uses: actions/checkout@v4
-    - name: Build
-      run: cargo build --verbose
-    - name: Run tests
-      run: cargo test --verbose
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
+        with:
+          toolchain: ${{ matrix.rust }}
+          build-warnings: warn
+      - run: cargo build --locked
+      - run: cargo test --all-targets --locked
+      - run: cargo test --doc --locked
+
+  quality:
+    name: Quality (advisory until existing findings are resolved)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
+        with:
+          toolchain: stable
+          components: clippy, rustfmt
+          build-warnings: warn
+      - name: Check formatting (advisory)
+        id: format
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+      - name: Run Clippy (advisory)
+        id: clippy
+        continue-on-error: true
+        run: cargo clippy --all-targets --locked -- -D warnings
+      - name: Report quality outcomes
+        if: always()
+        env:
+          FORMAT_RESULT: ${{ steps.format.outcome }}
+          CLIPPY_RESULT: ${{ steps.clippy.outcome }}
+        run: |
+          printf '### Advisory quality checks\n\nFormatting: %s\n\nClippy: %s\n' \
+            "$FORMAT_RESULT" "$CLIPPY_RESULT" >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$FORMAT_RESULT" != "success" || "$CLIPPY_RESULT" != "success" ]]; then
+            echo "::warning::Quality checks have unresolved findings; see the logs and job summary."
+          fi
+
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions-rust-lang/setup-rust-toolchain@ecabd13d1c56bd1345c230e542e9144811ad706f # v2.0.0
+        with:
+          toolchain: stable
+          build-warnings: warn
+      - run: cargo package --list --locked
+      - run: cargo publish --dry-run --locked

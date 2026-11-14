@@ -2,6 +2,7 @@
 name = "intfloat"
 version = "0.1.0"
 edition = "2021"
+rust-version = "1.71"
 description = "Fast and simple hashable float alternative using ints"
 license = "MIT OR Apache-2.0"
 documentation = "https://docs.rs/intfloat"
