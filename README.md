@@ -55,7 +55,7 @@ fine to round a float to 4 decimal places, which can accurately be represented b
 
 ## Development and maintenance
 
-The declared MSRV is Rust 1.71.0. CI tests the MSRV and stable and validates
+The declared MSRV is Rust 1.83.0. CI tests the MSRV and stable and validates
 crate packaging without publishing. Formatting and Clippy are currently
 advisory by policy; the equality/hash/ordering follow-up passes strict Clippy.
 See [maintenance](docs/maintenance.md), [releasing](docs/releasing.md), and

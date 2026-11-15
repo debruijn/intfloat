@@ -11,8 +11,8 @@ Releases are reviewed manually; routine CI does not publish crates.
 Validate from the repository root:
 
 ```sh
-cargo +1.71.0 test --all-targets --locked
-cargo +1.71.0 test --doc --locked
+cargo +1.83.0 test --all-targets --locked
+cargo +1.83.0 test --doc --locked
 cargo +stable test --all-targets --locked
 cargo +stable test --doc --locked
 cargo +stable fmt --all -- --check

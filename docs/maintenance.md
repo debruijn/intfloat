@@ -7,7 +7,7 @@ before synchronizing work from another device. Do not overwrite unique work.
 
 ## Toolchains and CI
 
-The declared MSRV is Rust 1.71.0, verified with unit tests and doctests.
+The declared MSRV is Rust 1.83.0, verified with unit tests and doctests.
 This is the supported baseline, not a claim that every older compiler fails.
 CI uses `ubuntu-24.04`, SHA-pinned actions, read-only permissions, and the
 shared Rust setup action for installation and caching. It builds/tests on

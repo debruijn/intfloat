@@ -15,6 +15,7 @@
 - Fix iterator sums starting from one instead of zero, with empty, singleton,
   mixed-scale, and cancellation regression tests.
 - Refresh the locked autocfg build dependency from 1.4.0 to 1.5.1.
+- Raise the supported Rust minimum from 1.71.0 to 1.83.0.
 
 Historical release notes have not been reconstructed. These entries describe
 only the current maintenance changes.
