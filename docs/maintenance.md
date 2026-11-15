@@ -14,6 +14,10 @@ shared Rust setup action for installation and caching. It builds/tests on
 the MSRV and stable and checks packaging on stable. Commit `Cargo.lock`;
 routine validation uses `--locked`.
 
+The lockfile uses autocfg 1.5.1 through num-traits 0.2.19; validate dependency
+refreshes on both the declared MSRV and stable. Library consumers resolve
+their own lockfiles and do not inherit this repository's lock.
+
 Formatting and Clippy remain advisory in hosted CI by policy. Their failures
 appear in logs, workflow warnings, and the job summary. The source follow-up
 resolves the reproduced Rust 1.100.0 findings. Making hosted checks required

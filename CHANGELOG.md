@@ -14,6 +14,7 @@
   remainder regression coverage; remove redundant clones and parsing branches.
 - Fix iterator sums starting from one instead of zero, with empty, singleton,
   mixed-scale, and cancellation regression tests.
+- Refresh the locked autocfg build dependency from 1.4.0 to 1.5.1.
 
 Historical release notes have not been reconstructed. These entries describe
 only the current maintenance changes.
