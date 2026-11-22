@@ -11,7 +11,7 @@ Alternatively, you can edit your `Cargo.toml` directly and run `cargo update`:
 
 ```toml
 [dependencies]
-intfloat = "0.1.0"
+intfloat = "0.2.0"
 ```
 
 ## Getting started
@@ -38,6 +38,12 @@ work as interchangeable hash-map keys. Comparisons are exact integer operations
 and do not rescale into an overflowing integer or convert through floating point.
 Numeric ordering replaces the earlier lexicographic representation ordering;
 hash output also changes and is not a stable storage format.
+
+Division truncates the integer coefficients before adjusting for scale, so
+results can depend on the operands' representations. Remainder uses that
+division and can also be incorrect: `IntFloat::new(50, 1) %
+IntFloat::new(2, 0)` yields zero rather than one. Avoid these operations
+when correct decimal arithmetic is required. Arithmetic can also overflow.
 
 See the [docs](https://docs.rs/intervalues/) for more functions and details. Feel free to open an issue in case some
 things are unclear.

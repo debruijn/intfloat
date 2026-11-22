@@ -18,6 +18,11 @@ use std::str::FromStr;
 /// Equality, hashing, and ordering use the numeric value, so different decimal
 /// scales representing the same number compare equal and hash identically.
 ///
+/// Division truncates coefficients before accounting for scale, and remainder
+/// uses that division. Both can therefore depend on representation and give
+/// incorrect decimal results; for example, `IntFloat::new(50, 1) %
+/// IntFloat::new(2, 0)` yields zero instead of one. Arithmetic can overflow.
+///
 /// # Examples
 ///
 /// ```

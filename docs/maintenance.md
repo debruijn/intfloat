@@ -28,7 +28,7 @@ decimal magnitudes, and bounded integer significands. An internal i128 exponent
 allows normalization beyond isize::MIN without changing stored values or public
 constructors. No floating-point conversion is used for these operations.
 The prior hash output and lexicographic ordering are intentionally not retained.
-Review these observable changes when choosing the next release version.
+The 0.2.0 release candidate makes these observable changes explicit.
 
 Iterator sums start from zero, the additive identity; empty iterators return
 zero and nonempty sums no longer include an extra one. Regression tests cover
@@ -38,8 +38,10 @@ Other arithmetic is unchanged. The remainder implementation retains a narrowly s
 existing truncating-division formula; direct `%` tests exercise that code.
 This is not a guarantee of general decimal-arithmetic correctness: mixed-scale
 division/remainder semantics and arithmetic overflow remain separate
-source-review items. Summation still uses the existing addition implementation
-and inherits its representable-range and scale-rescaling limitations.
+source-review items. In particular, `IntFloat::new(50, 1) %
+IntFloat::new(2, 0)` yields zero rather than one. Summation still uses the
+existing addition implementation and inherits its representable-range and
+scale-rescaling limitations.
 
 Use [releasing](releasing.md) for local validation and manual publication.
 No Python environment is required.

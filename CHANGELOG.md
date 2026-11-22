@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-22
+
+- Known limitation: division truncates coefficients before accounting for
+  scale, so division and remainder can depend on representation and return
+  incorrect decimal results. Arithmetic can overflow. These issues are not
+  fixed in this release.
 - Declare and test Rust 1.71.0 as the supported minimum toolchain.
 - Qualify the public re-export to fix doctests on Rust 1.71.
 - Align CI runners, action pins, advisory quality checks, and packaging checks.
