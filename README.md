@@ -45,7 +45,7 @@ division and can also be incorrect: `IntFloat::new(50, 1) %
 IntFloat::new(2, 0)` yields zero rather than one. Avoid these operations
 when correct decimal arithmetic is required. Arithmetic can also overflow.
 
-See the [docs](https://docs.rs/intervalues/) for more functions and details. Feel free to open an issue in case some
+See the [docs](https://docs.rs/intfloat/) for more functions and details. Feel free to open an issue in case some
 things are unclear.
 
 ## Motivation & goal
