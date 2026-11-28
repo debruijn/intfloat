@@ -1,9 +1,8 @@
 # Repository maintenance
 
 GitHub (`debruijn/intfloat`, remote `origin`) is the CI host. Prepare changes
-on topic branches for review against `main`. The existing sync workflow
-mirrors refs and deletions to GitLab using `TARGET_TOKEN`; compare both hosts
-before synchronizing work from another device. Do not overwrite unique work.
+on topic branches for review against `main`. CI and repository history are
+maintained on GitHub; there is no GitLab synchronization workflow.
 
 ## Toolchains and CI
 

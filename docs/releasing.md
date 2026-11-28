@@ -30,5 +30,5 @@ With explicit permission, place the reviewed release on `main`, create an
 annotated `vMAJOR.MINOR.PATCH` tag, and publish from that tagged clean revision
 with `cargo publish --locked`. Do not rewrite historical tags. Verify the
 version on crates.io and its docs.rs build, then create matching GitHub release
-notes from the changelog. The existing mirror workflow depends on a valid
-`TARGET_TOKEN`; confirm its result after approved pushes.
+notes from the changelog. Confirm the GitHub Rust workflow succeeds after
+approved pushes.
