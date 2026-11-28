@@ -39,11 +39,12 @@ and do not rescale into an overflowing integer or convert through floating point
 Numeric ordering replaces the earlier lexicographic representation ordering;
 hash output also changes and is not a stable storage format.
 
-Division truncates the integer coefficients before adjusting for scale, so
-results can depend on the operands' representations. Remainder uses that
-division and can also be incorrect: `IntFloat::new(50, 1) %
-IntFloat::new(2, 0)` yields zero rather than one. Avoid these operations
-when correct decimal arithmetic is required. Arithmetic can also overflow.
+Division rounds to 9 decimal places by default; use
+`div_with_precision(rhs, decimal_places)` to choose another precision.
+Halfway cases round away from zero. Remainder uses an exact quotient truncated
+toward zero, independent of the rounded division result, and follows the
+dividend's sign. Division panics on division by zero or when its rounded
+coefficient cannot be represented. Other arithmetic can also overflow.
 
 See the [docs](https://docs.rs/intfloat/) for more functions and details. Feel free to open an issue in case some
 things are unclear.

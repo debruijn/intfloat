@@ -4,10 +4,11 @@
 
 ## [0.2.0] - 2026-11-22
 
-- Known limitation: division truncates coefficients before accounting for
-  scale, so division and remainder can depend on representation and return
-  incorrect decimal results. Arithmetic can overflow. These issues are not
-  fixed in this release.
+- Define representation-independent division with configurable decimal
+  precision (9 places by default), nearest rounding with ties away from zero,
+  and remainder semantics based on a quotient truncated toward zero. Division
+  panics on zero divisors or when the rounded coefficient cannot be
+  represented. Other arithmetic can overflow.
 - Declare and test Rust 1.71.0 as the supported minimum toolchain.
 - Qualify the public re-export to fix doctests on Rust 1.71.
 - Align CI runners, action pins, advisory quality checks, and packaging checks.

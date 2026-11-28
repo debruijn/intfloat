@@ -18,10 +18,11 @@ use std::str::FromStr;
 /// Equality, hashing, and ordering use the numeric value, so different decimal
 /// scales representing the same number compare equal and hash identically.
 ///
-/// Division truncates coefficients before accounting for scale, and remainder
-/// uses that division. Both can therefore depend on representation and give
-/// incorrect decimal results; for example, `IntFloat::new(50, 1) %
-/// IntFloat::new(2, 0)` yields zero instead of one. Arithmetic can overflow.
+/// Division rounds to nine decimal places by default. Use
+/// [`IntFloat::div_with_precision`] to select another precision; halfway cases
+/// round away from zero. Remainder uses a quotient truncated toward zero, so
+/// its sign follows the dividend. Division can panic if its rounded result
+/// does not fit in the stored integer. Arithmetic can overflow.
 ///
 /// # Examples
 ///
@@ -56,6 +57,84 @@ impl IntFloat {
 
     pub fn new(base: isize, pow: isize) -> Self {
         IntFloat { base, pow }
+    }
+
+    /// Divide using the requested number of decimal places, rounding to
+    /// nearest with halfway cases away from zero.
+    ///
+    /// The result is represented with `decimal_places` as its exponent.
+    /// Panics if the divisor is zero, the precision cannot be represented, or
+    /// the rounded coefficient does not fit in `isize`.
+    pub fn div_with_precision(self, rhs: Self, decimal_places: u32) -> Self {
+        let result_pow =
+            isize::try_from(decimal_places).expect("division precision exceeds IntFloat scale");
+        assert_ne!(rhs.base, 0, "division by zero");
+
+        let (left_base, left_pow) = self.normalized_parts();
+        let (right_base, right_pow) = rhs.normalized_parts();
+        if left_base == 0 {
+            return IntFloat::new(0, result_pow);
+        }
+
+        let numerator = left_base.unsigned_abs() as u128;
+        let denominator = right_base.unsigned_abs() as u128;
+        let decimal_shift = right_pow - left_pow + decimal_places as i128;
+
+        let (mut quotient, remainder, rounding_denominator) = if decimal_shift >= 0 {
+            assert!(
+                decimal_shift <= 37,
+                "division result exceeds IntFloat range"
+            );
+            let mut quotient = numerator / denominator;
+            let mut remainder = numerator % denominator;
+            for _ in 0..decimal_shift {
+                let scaled_remainder = remainder * 10;
+                quotient = quotient
+                    .checked_mul(10)
+                    .and_then(|value| value.checked_add(scaled_remainder / denominator))
+                    .expect("division result exceeds IntFloat range");
+                remainder = scaled_remainder % denominator;
+            }
+            (quotient, remainder, denominator)
+        } else {
+            let places = -decimal_shift;
+            if places >= 20 {
+                (0, 0, 1)
+            } else {
+                let scaled_denominator = denominator * 10_u128.pow(places as u32);
+                (
+                    numerator / scaled_denominator,
+                    numerator % scaled_denominator,
+                    scaled_denominator,
+                )
+            }
+        };
+
+        if remainder * 2 >= rounding_denominator {
+            quotient = quotient
+                .checked_add(1)
+                .expect("division result exceeds IntFloat range");
+        }
+
+        let negative = (left_base < 0) != (right_base < 0);
+        let max_magnitude = if negative {
+            isize::MAX as u128 + 1
+        } else {
+            isize::MAX as u128
+        };
+        assert!(
+            quotient <= max_magnitude,
+            "division result exceeds IntFloat range"
+        );
+        let signed_quotient = if negative {
+            -(quotient as i128)
+        } else {
+            quotient as i128
+        };
+        IntFloat::new(
+            isize::try_from(signed_quotient).expect("division result exceeds IntFloat range"),
+            result_pow,
+        )
     }
 
     pub fn from(float: f32, decimals: isize) -> Self {
@@ -169,20 +248,53 @@ impl Div<Self> for IntFloat {
     type Output = IntFloat;
 
     fn div(self, rhs: Self) -> IntFloat {
-        IntFloat {
-            base: self.base / rhs.base,
-            pow: self.pow - rhs.pow,
-        }
+        self.div_with_precision(rhs, 9)
     }
 }
 
 impl Rem<Self> for IntFloat {
     type Output = IntFloat;
 
-    // Remainder intentionally uses the existing truncating division formula.
-    #[allow(clippy::suspicious_arithmetic_impl)]
     fn rem(self, rhs: Self) -> IntFloat {
-        self - self.div(rhs).mul(rhs)
+        assert_ne!(rhs.base, 0, "remainder by zero");
+        let result_pow = self.pow.max(rhs.pow);
+        let left_magnitude = self.base.unsigned_abs() as u128;
+        let right_magnitude = rhs.base.unsigned_abs() as u128;
+
+        let remainder = if self.pow >= rhs.pow {
+            let places = (self.pow as i128 - rhs.pow as i128) as u128;
+            if places >= 19 {
+                left_magnitude
+            } else {
+                let scaled_divisor = right_magnitude * 10_u128.pow(places as u32);
+                left_magnitude % scaled_divisor
+            }
+        } else if right_magnitude == 1 {
+            0
+        } else {
+            let mut exponent = (rhs.pow as i128 - self.pow as i128) as u128;
+            let modulus = right_magnitude;
+            let mut factor = 10 % modulus;
+            let mut scaled_ten = 1 % modulus;
+            while exponent > 0 {
+                if exponent & 1 == 1 {
+                    scaled_ten = (scaled_ten * factor) % modulus;
+                }
+                factor = (factor * factor) % modulus;
+                exponent >>= 1;
+            }
+            (left_magnitude * scaled_ten) % modulus
+        };
+
+        let signed_remainder = if self.base < 0 {
+            -(remainder as i128)
+        } else {
+            remainder as i128
+        };
+        IntFloat::new(
+            isize::try_from(signed_remainder).expect("remainder exceeds IntFloat range"),
+            result_pow,
+        )
     }
 }
 
@@ -525,7 +637,6 @@ mod tests {
 
     #[test]
     fn test_div() {
-        // Accuracy of conversion will be tested in respective conversion function
         let this = IntFloat::new(500, -2);
         let that = IntFloat::new(250000, -4);
         assert_eq!(that / this, this);
@@ -533,27 +644,143 @@ mod tests {
         let this = IntFloat::new(500, 2);
         let that = IntFloat::new(250000, 4);
         assert_eq!(that / this, this);
+
+        assert_eq!(
+            IntFloat::new(5, 0) / IntFloat::new(2, 0),
+            IntFloat::new(2_500_000_000, 9)
+        );
+        assert_eq!(
+            IntFloat::new(50, 1) / IntFloat::new(2, 0),
+            IntFloat::new(2_500_000_000, 9)
+        );
+        assert_eq!(
+            IntFloat::new(1, 0).div_with_precision(IntFloat::new(3, 0), 9),
+            IntFloat::new(333_333_333, 9)
+        );
+        assert_eq!(
+            IntFloat::new(1, 0).div_with_precision(IntFloat::new(8, 0), 2),
+            IntFloat::new(13, 2)
+        );
+        assert_eq!(
+            IntFloat::new(-1, 0).div_with_precision(IntFloat::new(8, 0), 2),
+            IntFloat::new(-13, 2)
+        );
+        assert_eq!(
+            IntFloat::new(1, 0).div_with_precision(IntFloat::new(2, 0), 0),
+            IntFloat::one()
+        );
+        assert_eq!(
+            IntFloat::new(-1, 0).div_with_precision(IntFloat::new(2, 0), 0),
+            IntFloat::new(-1, 0)
+        );
+        assert_eq!(
+            IntFloat::new(15, 1).div_with_precision(IntFloat::new(10, 1), 0),
+            IntFloat::new(2, 0)
+        );
+        assert_eq!(
+            IntFloat::new(-15, 1).div_with_precision(IntFloat::new(10, 1), 0),
+            IntFloat::new(-2, 0)
+        );
+        assert_eq!(
+            IntFloat::new(1, isize::MAX) / IntFloat::new(1, isize::MIN),
+            IntFloat::new(0, 9)
+        );
     }
 
     #[test]
     fn test_rem() {
-        // Accuracy of conversion will be tested in respective conversion function
         let this = IntFloat::new(499, -2);
         let that = IntFloat::new(250000, -4);
         let such = IntFloat::new(1, -4);
-        assert_eq!(that - (that / this) * this, such);
         assert_eq!(that % this, such);
 
         let this = IntFloat::new(499, 2);
         let that = IntFloat::new(250000, 4);
-        let such = IntFloat::new(1, 4);
-        assert_eq!(that - (that / this) * this, such);
-        assert_eq!(that % this, such);
+        assert_eq!(that % this, IntFloat::new(5, 2));
+        assert_eq!(
+            IntFloat::new(50, 1) % IntFloat::new(2, 0),
+            IntFloat::new(1, 0)
+        );
 
         assert_eq!(
             IntFloat::new(-7, 0) % IntFloat::new(3, 0),
             IntFloat::new(-1, 0)
         );
+        assert_eq!(
+            IntFloat::new(7, 0) % IntFloat::new(-3, 0),
+            IntFloat::new(1, 0)
+        );
+        assert_eq!(
+            IntFloat::new(-50, 1) % IntFloat::new(2, 0),
+            IntFloat::new(-1, 0)
+        );
+        assert_eq!(
+            IntFloat::new(1, isize::MAX) % IntFloat::new(1, isize::MIN),
+            IntFloat::new(1, isize::MAX)
+        );
+        assert_eq!(
+            IntFloat::new(1, isize::MIN) % IntFloat::new(1, isize::MAX),
+            IntFloat::zero()
+        );
+    }
+
+    #[test]
+    fn test_division_and_remainder_against_scaled_integer_model() {
+        for left_base in -10..=10 {
+            for right_base in -10..=10 {
+                if right_base == 0 {
+                    continue;
+                }
+                for left_pow in -2..=2 {
+                    for right_pow in -2..=2 {
+                        let left = IntFloat::new(left_base, left_pow);
+                        let right = IntFloat::new(right_base, right_pow);
+
+                        let shift = right_pow - left_pow + 9;
+                        let numerator = left_base as i128 * 10_i128.pow(shift as u32);
+                        let denominator = right_base as i128;
+                        let mut expected_quotient = numerator / denominator;
+                        let remainder = numerator % denominator;
+                        if remainder.abs() * 2 >= denominator.abs() {
+                            expected_quotient += if (numerator < 0) != (denominator < 0) {
+                                -1
+                            } else {
+                                1
+                            };
+                        }
+                        assert_eq!(left / right, IntFloat::new(expected_quotient as isize, 9));
+
+                        let result_pow = left_pow.max(right_pow);
+                        let scaled_left =
+                            left_base as i128 * 10_i128.pow((result_pow - left_pow) as u32);
+                        let scaled_right =
+                            right_base as i128 * 10_i128.pow((result_pow - right_pow) as u32);
+                        assert_eq!(
+                            left % right,
+                            IntFloat::new((scaled_left % scaled_right) as isize, result_pow)
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "division by zero")]
+    fn test_div_by_zero_panics() {
+        let _ = IntFloat::one() / IntFloat::zero();
+    }
+
+    #[test]
+    #[should_panic(expected = "remainder by zero")]
+    fn test_rem_by_zero_panics() {
+        let _ = IntFloat::one() % IntFloat::zero();
+    }
+
+    #[test]
+    #[should_panic(expected = "division result exceeds IntFloat range")]
+    fn test_division_overflow_panics() {
+        let _ = IntFloat::new(isize::MAX, 0).div_with_precision(IntFloat::one(), 1);
     }
 
     #[test]

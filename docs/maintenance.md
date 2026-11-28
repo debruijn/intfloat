@@ -33,14 +33,14 @@ The 0.2.0 release candidate makes these observable changes explicit.
 Iterator sums start from zero, the additive identity; empty iterators return
 zero and nonempty sums no longer include an extra one. Regression tests cover
 empty/singleton iterators, mixed scales in both orders, and cancellation.
-Other arithmetic is unchanged. The remainder implementation retains a narrowly scoped
-`suspicious_arithmetic_impl` allowance because subtraction is intentional in its
-existing truncating-division formula; direct `%` tests exercise that code.
-This is not a guarantee of general decimal-arithmetic correctness: mixed-scale
-division/remainder semantics and arithmetic overflow remain separate
-source-review items. In particular, `IntFloat::new(50, 1) %
-IntFloat::new(2, 0)` yields zero rather than one. Summation still uses the
-existing addition implementation and inherits its representable-range and
+Division rounds to nearest at nine decimal places by default. Call
+`div_with_precision` to select another number of decimal places; halfway cases
+round away from zero. Remainder uses the exact quotient truncated toward zero,
+independent of rounded division, and follows the dividend's sign. Division
+panics on zero divisors and when the rounded coefficient cannot fit in `isize`.
+These changes resolve the mixed-scale division/remainder behavior; they do not
+make other arithmetic overflow-safe. Summation still uses the existing
+addition implementation and inherits its representable-range and
 scale-rescaling limitations.
 
 Use [releasing](releasing.md) for local validation and manual publication.
