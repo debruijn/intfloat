@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-## [0.2.0] - 2026-11-22
+## [0.2.0] - 2026-11-28
 
 - Define representation-independent division with configurable decimal
   precision (9 places by default), nearest rounding with ties away from zero,
